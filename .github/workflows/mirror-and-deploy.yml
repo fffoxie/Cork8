@@ -24,8 +24,16 @@ jobs:
       - name: Download site into an ignored temporary directory
         run: |
           mkdir -p mirror _site
+          set +e
           wget --recursive --level=3 --page-requisites --convert-links --adjust-extension --no-parent --domains=cork7.com,www.cork7.com --directory-prefix=mirror https://cork7.com/
-          test -d mirror/cork7.com
+          wget_status=$?
+          set -e
+          # Wget exits with code 8 when any linked URL returns an HTTP error (for example, a stale 404).
+          # Keep the mirror only if the main page was downloaded successfully.
+          if [ "$wget_status" -ne 0 ] && [ "$wget_status" -ne 8 ]; then
+            exit "$wget_status"
+          fi
+          test -s mirror/cork7.com/index.html
           cp -a mirror/cork7.com/. _site/
 
       - name: Add unofficial mirror notice
