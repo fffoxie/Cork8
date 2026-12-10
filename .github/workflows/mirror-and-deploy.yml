@@ -1,0 +1,53 @@
+name: Refresh unofficial Cork7 mirror
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  mirror-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workflow repository
+        uses: actions/checkout@v4
+
+      - name: Download site into an ignored temporary directory
+        run: |
+          mkdir -p mirror _site
+          wget --recursive --level=3 --page-requisites --convert-links --adjust-extension --no-parent --domains=cork7.com,www.cork7.com --directory-prefix=mirror https://cork7.com/
+          test -d mirror/cork7.com
+          cp -a mirror/cork7.com/. _site/
+
+      - name: Add unofficial mirror notice
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('_site/index.html')
+          if p.exists():
+              html = p.read_text(encoding='utf-8', errors='replace')
+              notice = '<div style="position:fixed;z-index:2147483647;bottom:0;left:0;right:0;padding:10px;background:#171717;color:white;text-align:center;font:14px system-ui">Unofficial Cork7 mirror — not affiliated with Cork7. <a style="color:#9ed0ff" href="https://cork7.com/">Play the original website</a>.</div>'
+              pos = html.lower().rfind('</body>')
+              html = html[:pos] + notice + html[pos:] if pos >= 0 else html + notice
+              p.write_text(html, encoding='utf-8')
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
