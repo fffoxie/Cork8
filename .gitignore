@@ -1,0 +1,5 @@
+# Local mirror/downloads and generated deployment output stay out of Git.
+/mirror/
+/dist/
+/_site/
+/cork7.com/
